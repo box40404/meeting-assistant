@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+/* Тёмная тема включается классом `dark` на <html> (см. lib/theme.ts), а не системной настройкой:
+   иначе выбор пользователя нельзя было бы сохранить. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Дизайн-токены: все цвета интерфейса берутся только отсюда, компоненты используют семантические
+   имена (surface, primary…), поэтому темы меняются переопределением переменных. Пары текст/фон и
+   границы полей проверены на WCAG AA в обеих темах (tests/design/tokens.test.ts). */
+:root {
+  color-scheme: light;
+  --background: #f6f5f1;
+  --surface: #ffffff;
+  --surface-muted: #faf9f6;
+  --foreground: #1b1a17;
+  --muted-foreground: #5c584f;
+  --placeholder: #767268;
+  --border: #e2dfd6;
+  --input: #8a857a;
+  --primary: #0e6b5c;
+  --primary-hover: #0a574b;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e5f0ed;
+  --destructive: #b3261e;
+  --destructive-soft: #fcedeb;
+  --destructive-foreground: #ffffff;
+  --ring: #0e6b5c;
+  --scrollbar-thumb: #918c80;
+  --scrollbar-thumb-hover: #6f6b60;
+}
+
+/* Не инверсия светлой: тёплые тёмно-серые поверхности (не чистый чёрный), акцент осветлён ради контраста. */
+.dark {
+  color-scheme: dark;
+  --background: #131412;
+  --surface: #1b1c1a;
+  --surface-muted: #222320;
+  --foreground: #ebe9e3;
+  --muted-foreground: #a9a597;
+  --placeholder: #8d897d;
+  --border: #33342f;
+  --input: #7d796d;
+  --primary: #4fc4ad;
+  --primary-hover: #6bd2bd;
+  --primary-foreground: #06201b;
+  --primary-soft: #1a3a34;
+  --destructive: #f4857d;
+  --destructive-soft: #3b1f1d;
+  --destructive-foreground: #2a0b09;
+  --ring: #4fc4ad;
+  --scrollbar-thumb: #6d6a60;
+  --scrollbar-thumb-hover: #8d897d;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-placeholder: var(--placeholder);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-ring: var(--ring);
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Source Serif 4 Variable", ui-serif, Georgia, "Times New Roman", serif;
+
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+}
+
+/* Курсор-«рука» для всех нажимаемых элементов, не только для <Button>: в Tailwind 4 его нет по умолчанию.
+   Недоступные не затрагиваем: у disabled-кнопок pointer-events отключены, у занятых (aria-disabled) свой курсор. */
+@layer base {
+  button:not(:disabled):not([aria-disabled="true"]),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+/* Волна смены темы (см. switchTheme в lib/theme.ts): кроссфейд браузера отключён, новый снимок
+   «проявляется» кругом, который рисует скрипт. Без поддержки View Transitions правила не действуют. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 4.5rem;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--background);
+  color: var(--foreground);
+  min-height: 100dvh;
+}
+
+::selection {
+  background: var(--primary-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+  .animate-pulse {
+    animation: none !important;
+  }
+  .animate-spin {
+    animation-duration: 3s !important;
+  }
+}
+
+/* Тонкая видимая полоса прокрутки для внутренних списков (системные полосы часто «скрываются»). */
+@supports not selector(::-webkit-scrollbar) {
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+}
+.scroll-thin::-webkit-scrollbar {
+  width: 10px;
+}
+.scroll-thin::-webkit-scrollbar-button {
+  display: none;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 9999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+.scroll-thin::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+  background-clip: content-box;
+}
