@@ -1,6 +1,8 @@
+import { takeModelCallSlot } from "@/lib/ai/rate-limit";
 import { summarizeMeeting } from "@/lib/ai/summarize-meeting";
 import { aiErrorResponse, errorResponse } from "@/lib/api/error-response";
 import { readTextWithLimit } from "@/lib/api/read-body";
+import { checkRequestSource } from "@/lib/api/request-guard";
 import { MAX_REQUEST_BODY_BYTES } from "@/lib/constants";
 import { summarizeRequestSchema } from "@/lib/validation/meeting";
 
@@ -10,6 +12,11 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 export async function POST(request: Request): Promise<Response> {
+  const source = checkRequestSource(request);
+  if (source !== "ok") {
+    return errorResponse("invalid_request", { status: source === "foreign_origin" ? 403 : 415 });
+  }
+
   const declaredLength = Number(request.headers.get("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BODY_BYTES) {
     return errorResponse("transcript_too_long");
@@ -41,7 +48,10 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const result = await summarizeMeeting(parsed.data.transcript, { signal: request.signal });
+    const result = await summarizeMeeting(parsed.data.transcript, {
+      signal: request.signal,
+      onModelCall: takeModelCallSlot,
+    });
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return aiErrorResponse(error);

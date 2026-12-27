@@ -6,7 +6,7 @@ import { AnthropicProvider } from "@/lib/ai/providers/anthropic";
 import { DeepSeekProvider } from "@/lib/ai/providers/deepseek";
 import { GoogleProvider } from "@/lib/ai/providers/google";
 import { OpenAIProvider } from "@/lib/ai/providers/openai";
-import { PROVIDERS, config, chatCompletionBody, anthropicMessageBody, responsesApiBody, withTasks } from "../helpers";
+import { HOSTS, PROVIDERS, config, fakeFetch, json, successBody, withTasks } from "../helpers";
 
 const request = { system: "s", user: "u", signal: new AbortController().signal, timeoutMs: 1_000 };
 
@@ -29,18 +29,12 @@ describe("createProvider", () => {
     expect(() => createProvider(config(name))).not.toThrow();
   });
 
-  it("подменённые клиенты используются именно тем адаптером, для которого предназначены", async () => {
-    const responses = { create: vi.fn(async () => responsesApiBody(withTasks)) };
-    const chat = { completions: { create: vi.fn(async () => chatCompletionBody(withTasks)) } };
-    const messages = { create: vi.fn(async () => anthropicMessageBody(withTasks)) };
-    const deps = {
-      client: { responses, chat } as never,
-      anthropicClient: { messages } as never,
-    };
-    for (const name of PROVIDERS) await createProvider(config(name), deps).generate(request);
-    expect(responses.create).toHaveBeenCalledTimes(1);
-    expect(chat.completions.create).toHaveBeenCalledTimes(2); // google и deepseek
-    expect(messages.create).toHaveBeenCalledTimes(1);
+  it("переданный fetch используется адаптером, и каждый адаптер обращается только к своему API", async () => {
+    for (const name of PROVIDERS) {
+      const { fetch, calls } = fakeFetch(() => json(successBody(name, withTasks)));
+      await createProvider(config(name), { fetch }).generate(request);
+      expect(calls.map((call) => call.host)).toEqual([HOSTS[name]]);
+    }
   });
 
   it("неизвестный провайдер → not_configured", () => {

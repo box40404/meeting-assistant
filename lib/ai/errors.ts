@@ -21,6 +21,8 @@ type ErrorOptions = {
   /** Короткое пояснение для ЛОГОВ. Только константы кода (имена переменных и т. п.), никаких данных запроса и ключей. */
   detail?: string;
   retryAfterMs?: number;
+  /** Отказ нашего собственного лимита, а не провайдера: повторять бессмысленно. */
+  local?: boolean;
 };
 
 /**
@@ -33,6 +35,7 @@ export class MeetingAiError extends Error {
   readonly provider?: AiProviderName;
   readonly detail?: string;
   readonly retryAfterMs?: number;
+  readonly local: boolean;
 
   constructor(kind: MeetingAiErrorKind, options?: ErrorOptions) {
     super(`MeetingAiError: ${kind}`, { cause: options?.cause });
@@ -42,10 +45,12 @@ export class MeetingAiError extends Error {
     this.provider = options?.provider;
     this.detail = options?.detail;
     this.retryAfterMs = options?.retryAfterMs;
+    this.local = options?.local ?? false;
   }
 }
 
 export function isRetryableError(error: MeetingAiError): boolean {
+  if (error.local) return false;
   if (error.kind === "rate_limited" || error.kind === "upstream_unavailable") return true;
   // 408 от самого провайдера (не наш общий срок: он обрабатывается отдельно в retry.ts).
   return error.kind === "timeout" && error.upstreamStatus === 408;
@@ -116,6 +121,3 @@ export function classifyProviderError(error: unknown, provider?: AiProviderName)
   }
   return new MeetingAiError("upstream_error", { cause: error, provider });
 }
-
-/** @deprecated Оставлено для обратной совместимости; используйте classifyProviderError. */
-export const classifyOpenAIError = classifyProviderError;

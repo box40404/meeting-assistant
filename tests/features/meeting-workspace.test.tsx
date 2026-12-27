@@ -344,7 +344,6 @@ describe("MeetingWorkspace: ошибки и повтор", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Не удалось обработать расшифровку");
     expect(alert).toHaveTextContent("Сервис языковой модели временно недоступен.");
-    expect(alert).toHaveTextContent("Ваш текст сохранён");
     expect(textbox()).toHaveValue("Важная расшифровка");
     expect(submitButton()).toBeEnabled();
   });

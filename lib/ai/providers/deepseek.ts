@@ -1,9 +1,7 @@
 import "server-only";
+import type OpenAI from "openai";
 import type { AiConfig } from "@/lib/ai/config";
-import {
-  createChatCompletionText,
-  type ChatClient,
-} from "@/lib/ai/providers/chat-completions";
+import { createChatCompletionText } from "@/lib/ai/providers/chat-completions";
 import { createOpenAISdkClient } from "@/lib/ai/providers/openai-sdk";
 import type { AiProvider, ProviderRequest } from "@/lib/ai/providers/types";
 
@@ -19,19 +17,17 @@ export const DEEPSEEK_BASE_URL = "https://api.deepseek.com";
  */
 export class DeepSeekProvider implements AiProvider {
   readonly name = "deepseek" as const;
-  private readonly client: ChatClient;
+  private readonly client: OpenAI;
   private readonly model: string;
 
-  constructor(config: AiConfig, deps: { client?: ChatClient; fetch?: typeof fetch } = {}) {
+  constructor(config: AiConfig, deps: { fetch?: typeof fetch } = {}) {
     this.model = config.model;
-    this.client =
-      deps.client ??
-      createOpenAISdkClient({
-        apiKey: config.apiKey,
-        baseURL: DEEPSEEK_BASE_URL,
-        timeoutMs: config.timeoutMs,
-        fetch: deps.fetch,
-      });
+    this.client = createOpenAISdkClient({
+      apiKey: config.apiKey,
+      baseURL: DEEPSEEK_BASE_URL,
+      timeoutMs: config.timeoutMs,
+      fetch: deps.fetch,
+    });
   }
 
   generate(request: ProviderRequest): Promise<string> {

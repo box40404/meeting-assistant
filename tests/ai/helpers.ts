@@ -36,7 +36,6 @@ export const config = (provider: AiProviderName, extra: Partial<AiConfig> = {}):
 export function stubAllProviderEnv(active: AiProviderName, extra: Record<string, string> = {}) {
   vi.stubEnv("AI_PROVIDER", active);
   vi.stubEnv("AI_TIMEOUT_MS", "");
-  vi.stubEnv("OPENAI_TIMEOUT_MS", "");
   vi.stubEnv("OPENAI_API_KEY", KEYS.openai);
   vi.stubEnv("OPENAI_MODEL", MODELS.openai);
   vi.stubEnv("GOOGLE_API_KEY", KEYS.google);

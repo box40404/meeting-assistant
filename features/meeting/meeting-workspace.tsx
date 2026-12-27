@@ -5,7 +5,7 @@ import { ResultPanel } from "@/features/meeting/result-panel";
 import { SAMPLE_TRANSCRIPT } from "@/features/meeting/sample-transcript";
 import { TranscriptForm } from "@/features/meeting/transcript-form";
 import { useBeforeUnloadWarning } from "@/features/meeting/use-before-unload-warning";
-import { useMeetingSummary, type SummaryState } from "@/features/meeting/use-meeting-summary";
+import { useMeetingSummary, visibleResult, type SummaryState } from "@/features/meeting/use-meeting-summary";
 import { checkTranscript } from "@/lib/validation/transcript";
 
 /** Текст для скринридеров: озвучивается при смене состояния, не дублируя весь результат. */
@@ -31,7 +31,7 @@ export function MeetingWorkspace() {
 
   // Результат существует только на этой странице (расшифровки и итоги не сохраняются), поэтому
   // после генерации резюме предупреждаем о потере при закрытии или перезагрузке вкладки.
-  useBeforeUnloadWarning(state.status === "success");
+  useBeforeUnloadWarning(visibleResult(state) !== undefined);
 
   // На узких экранах результат под формой: подводим к нему при старте и по готовности.
   useEffect(() => {

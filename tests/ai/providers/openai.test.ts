@@ -70,8 +70,8 @@ describe("OpenAIProvider: разбор ответа", () => {
   });
 });
 
-describe("OpenAIProvider: обратная совместимость настроек SDK", () => {
-  it("по-прежнему передаёт организацию и проект из окружения (как до рефакторинга)", async () => {
+describe("OpenAIProvider: настройки SDK из окружения", () => {
+  it("передаёт OpenAI организацию и проект из окружения", async () => {
     vi.stubEnv("OPENAI_ORG_ID", "org-test");
     vi.stubEnv("OPENAI_PROJECT_ID", "proj-test");
     const { fetch, calls } = fakeFetch(() => json(responsesApiBody(withTasks)));

@@ -9,7 +9,6 @@ export type AiConfig = {
   timeoutMs: number;
 };
 
-/** Провайдер по умолчанию: развёртывания, где заданы только OPENAI_*, работают без изменений. */
 export const DEFAULT_AI_PROVIDER: AiProviderName = "openai";
 
 const DEFAULT_TIMEOUT_MS = 90_000;
@@ -59,8 +58,7 @@ export function readAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
     throw new MeetingAiError("not_configured", { provider, detail: `не задана переменная ${names.model}` });
   }
 
-  // AI_TIMEOUT_MS — основной параметр; OPENAI_TIMEOUT_MS поддерживается как прежнее имя.
-  const parsedTimeout = Number(nonEmpty(env.AI_TIMEOUT_MS) ?? nonEmpty(env.OPENAI_TIMEOUT_MS));
+  const parsedTimeout = Number(nonEmpty(env.AI_TIMEOUT_MS));
   const timeoutMs =
     Number.isFinite(parsedTimeout) && parsedTimeout >= 1_000
       ? Math.min(parsedTimeout, MAX_TIMEOUT_MS)

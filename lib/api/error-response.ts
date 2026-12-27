@@ -76,10 +76,16 @@ const KIND_TO_CODE: Record<MeetingAiErrorKind, ApiErrorCode> = {
   aborted: "client_closed",
 };
 
-export function errorResponse(code: ApiErrorCode): Response {
+export function errorResponse(
+  code: ApiErrorCode,
+  overrides: { status?: number; headers?: Record<string, string> } = {},
+): Response {
   const spec = ERRORS[code];
   const body: ApiErrorBody = { error: { code, message: spec.message } };
-  return Response.json(body, { status: spec.status, headers: { "Cache-Control": "no-store" } });
+  return Response.json(body, {
+    status: overrides.status ?? spec.status,
+    headers: { "Cache-Control": "no-store", ...overrides.headers },
+  });
 }
 
 /**
@@ -97,7 +103,12 @@ export function aiErrorResponse(error: unknown): Response {
         detail: error.detail,
       });
     }
-    return errorResponse(KIND_TO_CODE[error.kind]);
+    // Retry-After отдаём только для своего лимита.
+    const headers: Record<string, string> =
+      error.local && error.retryAfterMs !== undefined
+        ? { "Retry-After": String(Math.ceil(error.retryAfterMs / 1000)) }
+        : {};
+    return errorResponse(KIND_TO_CODE[error.kind], { headers });
   }
   console.error("[meetings/summarize] непредвиденная ошибка", {
     name: error instanceof Error ? error.name : typeof error,

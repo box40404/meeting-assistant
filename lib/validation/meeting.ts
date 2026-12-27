@@ -45,26 +45,63 @@ export const modelOutputSchema = z.object({
 });
 
 // Прикладной контракт результата: проверяется после ответа модели и ловит то, что JSON Schema
-// выразить не может (пустые строки, объём).
+// выразить не может.
 
-/** Пустая или пробельная строка трактуется как «значение не названо». */
-const optionalText = (max: number) =>
-  z
-    .string()
-    .nullable()
-    .transform((value) => {
-      const trimmed = value?.trim();
-      return trimmed ? trimmed : null;
-    })
-    .pipe(z.string().max(max).nullable());
+const MAX_SUMMARY_CHARS = 8_000;
+const MAX_DESCRIPTION_CHARS = 1_000;
+const MAX_FIELD_CHARS = 200;
+const MAX_TASKS = 100;
+
+const cut = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`);
+
+/** Что модели без строгой схемы пишут вместо JSON null */
+const PLACEHOLDERS = new Set([
+  "null", "none", "undefined", "n/a", "-", "–", "—", "нет", "неизвестно",
+  "не указан", "не указана", "не указано", "не назначен", "не назначена", "не назван", "не названа",
+  "не определен", "не определён", "имя ответственного или null", "исходная формулировка срока или null",
+]);
+
+/** Пустая строка и заглушка вроде «null» или «не указан» означают «значение не названо». */
+const optionalText = z
+  .string()
+  .nullable()
+  .transform((value) => {
+    const trimmed = value?.trim();
+    if (!trimmed || PLACEHOLDERS.has(trimmed.toLowerCase().replace(/\.$/, ""))) return null;
+    return cut(trimmed, MAX_FIELD_CHARS);
+  });
 
 export const meetingTaskSchema = z.object({
-  description: z.string().trim().min(1).max(1_000),
-  assignee: optionalText(200),
-  deadline: optionalText(200),
+  description: z
+    .string()
+    .trim()
+    .min(1)
+    .transform((value) => cut(value, MAX_DESCRIPTION_CHARS)),
+  assignee: optionalText,
+  deadline: optionalText,
 });
 
-export const meetingResultSchema = z.object({
-  summary: z.string().trim().min(1).max(8_000),
-  tasks: z.array(meetingTaskSchema).max(100),
-});
+const hasBlankDescription = (item: unknown) => {
+  const description = (item as { description?: unknown } | null)?.description;
+  return typeof description === "string" && description.trim() === "";
+};
+
+const taskList = z
+  .array(z.unknown())
+  .transform((items, ctx) => {
+    const filled = items.filter((item) => !hasBlankDescription(item));
+    // Если пустыми оказались ВСЕ задачи, это сбой модели, а не «задач не было».
+    if (items.length > 0 && filled.length === 0) {
+      ctx.addIssue({ code: "custom", message: "все задачи без описания" });
+      return z.NEVER;
+    }
+    return filled;
+  })
+  .pipe(z.array(meetingTaskSchema));
+
+export const meetingResultSchema = z
+  .object({ summary: z.string().trim().min(1), tasks: taskList })
+  .transform(({ summary, tasks }) => {
+    const note = tasks.length > MAX_TASKS ? `\n\nПоказаны первые ${MAX_TASKS} задач из ${tasks.length}.` : "";
+    return { summary: cut(summary, MAX_SUMMARY_CHARS - note.length) + note, tasks: tasks.slice(0, MAX_TASKS) };
+  });

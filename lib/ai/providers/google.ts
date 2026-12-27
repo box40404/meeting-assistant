@@ -1,10 +1,8 @@
 import "server-only";
+import type OpenAI from "openai";
 import type { AiConfig } from "@/lib/ai/config";
 import { buildGeminiResponseSchema } from "@/lib/ai/json-schema";
-import {
-  createChatCompletionText,
-  type ChatClient,
-} from "@/lib/ai/providers/chat-completions";
+import { createChatCompletionText } from "@/lib/ai/providers/chat-completions";
 import { createOpenAISdkClient } from "@/lib/ai/providers/openai-sdk";
 import {
   STRUCTURED_OUTPUT_NAME,
@@ -21,19 +19,17 @@ export const GOOGLE_BASE_URL = "https://generativelanguage.googleapis.com/v1beta
  */
 export class GoogleProvider implements AiProvider {
   readonly name = "google" as const;
-  private readonly client: ChatClient;
+  private readonly client: OpenAI;
   private readonly model: string;
 
-  constructor(config: AiConfig, deps: { client?: ChatClient; fetch?: typeof fetch } = {}) {
+  constructor(config: AiConfig, deps: { fetch?: typeof fetch } = {}) {
     this.model = config.model;
-    this.client =
-      deps.client ??
-      createOpenAISdkClient({
-        apiKey: config.apiKey,
-        baseURL: GOOGLE_BASE_URL,
-        timeoutMs: config.timeoutMs,
-        fetch: deps.fetch,
-      });
+    this.client = createOpenAISdkClient({
+      apiKey: config.apiKey,
+      baseURL: GOOGLE_BASE_URL,
+      timeoutMs: config.timeoutMs,
+      fetch: deps.fetch,
+    });
   }
 
   generate(request: ProviderRequest): Promise<string> {

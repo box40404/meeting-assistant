@@ -13,10 +13,8 @@ import {
 } from "@/lib/ai/providers/types";
 import { modelOutputSchema } from "@/lib/validation/meeting";
 
-export type ResponsesClient = Pick<OpenAI, "responses">;
-
 /** Достаёт текст из ответа Responses API; отказ, неполный и пустой ответы — ошибки, а не «успех». */
-export function extractResponsesText(response: ModelResponse): string {
+function extractResponsesText(response: ModelResponse): string {
   if (response.status === "incomplete") {
     throw new MeetingAiError("incomplete", { provider: "openai" });
   }
@@ -46,17 +44,16 @@ export function extractResponsesText(response: ModelResponse): string {
 /** OpenAI: Responses API + Structured Outputs (strict JSON Schema из Zod-схемы). */
 export class OpenAIProvider implements AiProvider {
   readonly name = "openai" as const;
-  private readonly client: ResponsesClient;
+  private readonly client: OpenAI;
   private readonly model: string;
 
-  constructor(config: AiConfig, deps: { client?: ResponsesClient; fetch?: typeof fetch } = {}) {
+  constructor(config: AiConfig, deps: { fetch?: typeof fetch } = {}) {
     this.model = config.model;
-    this.client =
-      deps.client ??
-      createOpenAISdkClient({ apiKey: config.apiKey, timeoutMs: config.timeoutMs, fetch: deps.fetch });
+    this.client = createOpenAISdkClient({ apiKey: config.apiKey, timeoutMs: config.timeoutMs, fetch: deps.fetch });
   }
 
-  async generate({ system, user, signal, timeoutMs }: ProviderRequest): Promise<string> {
+  async generate({ system, user, signal, timeoutMs, onModelCall }: ProviderRequest): Promise<string> {
+    onModelCall?.();
     const response = await this.client.responses.create(
       {
         model: this.model,

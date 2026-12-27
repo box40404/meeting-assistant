@@ -8,18 +8,18 @@ import {
   type ProviderRequest,
 } from "@/lib/ai/providers/types";
 
-export type ChatClient = Pick<OpenAI, "chat">;
 type ResponseFormat = NonNullable<
-  Parameters<ChatClient["chat"]["completions"]["create"]>[0]["response_format"]
+  Parameters<OpenAI["chat"]["completions"]["create"]>[0]["response_format"]
 >;
 
 /** Общая часть адаптеров Chat Completions (Gemini, DeepSeek): запрос и проверка ответа; адрес и `response_format` задаёт адаптер. */
 export async function createChatCompletionText(
-  client: ChatClient,
+  client: OpenAI,
   provider: AiProviderName,
   params: { model: string; responseFormat: ResponseFormat },
-  { system, user, signal, timeoutMs }: ProviderRequest,
+  { system, user, signal, timeoutMs, onModelCall }: ProviderRequest,
 ): Promise<string> {
+  onModelCall?.();
   const completion = await client.chat.completions.create(
     {
       model: params.model,

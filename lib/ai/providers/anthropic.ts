@@ -7,8 +7,6 @@ import { MeetingAiError } from "@/lib/ai/errors";
 import { MAX_OUTPUT_TOKENS, type AiProvider, type ProviderRequest } from "@/lib/ai/providers/types";
 import { modelOutputSchema } from "@/lib/validation/meeting";
 
-export type AnthropicClient = Pick<Anthropic, "messages">;
-
 type JsonOutputFormat = { type: "json_schema"; schema: Record<string, unknown> };
 
 let cachedFormat: JsonOutputFormat | undefined;
@@ -45,7 +43,7 @@ function isStructuredOutputRejection(error: unknown): boolean {
   );
 }
 
-export function extractMessageText(message: Message): string {
+function extractMessageText(message: Message): string {
   switch (message.stop_reason) {
     case "refusal":
       throw new MeetingAiError("refused", { provider: "anthropic" });
@@ -81,7 +79,7 @@ export function extractMessageText(message: Message): string {
  */
 export class AnthropicProvider implements AiProvider {
   readonly name = "anthropic" as const;
-  private readonly client: AnthropicClient;
+  private readonly client: Anthropic;
   private readonly model: string;
   /**
    * API уже ответил, что не принимает output_config для этой модели. Запоминаем на время жизни
@@ -89,16 +87,14 @@ export class AnthropicProvider implements AiProvider {
    */
   private structuredRejected = false;
 
-  constructor(config: AiConfig, deps: { client?: AnthropicClient; fetch?: typeof fetch } = {}) {
+  constructor(config: AiConfig, deps: { fetch?: typeof fetch } = {}) {
     this.model = config.model;
-    this.client =
-      deps.client ??
-      new Anthropic({
-        apiKey: config.apiKey,
-        maxRetries: 0,
-        timeout: config.timeoutMs,
-        ...(deps.fetch ? { fetch: deps.fetch } : {}),
-      });
+    this.client = new Anthropic({
+      apiKey: config.apiKey,
+      maxRetries: 0,
+      timeout: config.timeoutMs,
+      ...(deps.fetch ? { fetch: deps.fetch } : {}),
+    });
   }
 
   async generate(request: ProviderRequest): Promise<string> {
@@ -125,7 +121,11 @@ export class AnthropicProvider implements AiProvider {
     );
   }
 
-  private create({ system, user, signal, timeoutMs }: ProviderRequest, structured: boolean): Promise<Message> {
+  private create(
+    { system, user, signal, timeoutMs, onModelCall }: ProviderRequest,
+    structured: boolean,
+  ): Promise<Message> {
+    onModelCall?.();
     return this.client.messages.create(
       {
         model: this.model,

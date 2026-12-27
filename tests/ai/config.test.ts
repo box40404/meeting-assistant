@@ -12,37 +12,15 @@ describe("readAiConfig: таймаут", () => {
   });
 
   it("принимает разумное значение", () => {
-    expect(readAiConfig(env({ OPENAI_TIMEOUT_MS: "30000" })).timeoutMs).toBe(30_000);
+    expect(readAiConfig(env({ AI_TIMEOUT_MS: "30000" })).timeoutMs).toBe(30_000);
   });
 
   it("ограничивает сверху, чтобы не превысить maxDuration маршрута и клиентский таймаут", () => {
-    expect(readAiConfig(env({ OPENAI_TIMEOUT_MS: "999999999" })).timeoutMs).toBe(MAX_TIMEOUT_MS);
+    expect(readAiConfig(env({ AI_TIMEOUT_MS: "999999999" })).timeoutMs).toBe(MAX_TIMEOUT_MS);
     expect(MAX_TIMEOUT_MS).toBeLessThan(120_000);
   });
 
   it.each(["abc", "", "-5", "500", "NaN"])("значение %j заменяется на значение по умолчанию", (value) => {
-    expect(readAiConfig(env({ OPENAI_TIMEOUT_MS: value })).timeoutMs).toBe(90_000);
-  });
-});
-
-describe("readAiConfig: приоритет AI_TIMEOUT_MS", () => {
-  it("AI_TIMEOUT_MS — основной параметр", () => {
-    expect(readAiConfig(env({ AI_TIMEOUT_MS: "45000" })).timeoutMs).toBe(45_000);
-  });
-
-  it("AI_TIMEOUT_MS важнее прежнего OPENAI_TIMEOUT_MS", () => {
-    expect(readAiConfig(env({ AI_TIMEOUT_MS: "20000", OPENAI_TIMEOUT_MS: "60000" })).timeoutMs).toBe(20_000);
-  });
-
-  it("если AI_TIMEOUT_MS не задан, действует прежний OPENAI_TIMEOUT_MS", () => {
-    expect(readAiConfig(env({ OPENAI_TIMEOUT_MS: "60000" })).timeoutMs).toBe(60_000);
-  });
-
-  it("AI_TIMEOUT_MS ограничивается сверху так же, как раньше", () => {
-    expect(readAiConfig(env({ AI_TIMEOUT_MS: "999999999" })).timeoutMs).toBe(MAX_TIMEOUT_MS);
-  });
-
-  it.each(["abc", "-5", "500", "NaN"])("некорректный AI_TIMEOUT_MS %j → значение по умолчанию", (value) => {
     expect(readAiConfig(env({ AI_TIMEOUT_MS: value })).timeoutMs).toBe(90_000);
   });
 });
@@ -81,7 +59,7 @@ describe("readAiConfig: выбор провайдера", () => {
     },
   );
 
-  it("без AI_PROVIDER работает как раньше — через OpenAI (обратная совместимость)", () => {
+  it("без AI_PROVIDER используется openai", () => {
     expect(readAiConfig(env()).provider).toBe("openai");
     expect(readAiConfig(env({ AI_PROVIDER: "  " })).provider).toBe("openai");
   });

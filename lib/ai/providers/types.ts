@@ -25,6 +25,8 @@ export type ProviderRequest = {
   signal: AbortSignal;
   /** Таймаут одного HTTP-запроса. Повторы выполняет lib/ai/retry.ts, SDK повторов не делает. */
   timeoutMs: number;
+  /** Вызывается адаптером перед КАЖДЫМ обращением к API модели; может бросить и тем самым его отменить. */
+  onModelCall?: () => void;
 };
 
 export interface AiProvider {
