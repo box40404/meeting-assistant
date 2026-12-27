@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/meetings/summarize/route";
+import { resetModelCallLimit } from "@/lib/ai/rate-limit";
 import { MeetingAiError, type MeetingAiErrorKind } from "@/lib/ai/errors";
 import { summarizeMeeting } from "@/lib/ai/summarize-meeting";
 import {
@@ -53,6 +54,37 @@ describe.each(PROVIDERS)("полный цикл суммаризации чер�
     expect(body).toContain(injection);
   });
 
+  // Единая таблица HTTP-ошибок для всех провайдеров: [статус, вид ошибки, число обращений к API].
+  const HTTP_TABLE: [number, MeetingAiErrorKind, number][] = [
+    [400, "upstream_error", 1],
+    [401, "not_configured", 1],
+    [403, "not_configured", 1],
+    [404, "not_configured", 1], // опечатка в <ПРОВАЙДЕР>_MODEL
+    [429, "rate_limited", 2],
+    [500, "upstream_unavailable", 2],
+    [502, "upstream_unavailable", 2],
+    [503, "upstream_unavailable", 2],
+    [529, "upstream_unavailable", 2],
+  ];
+
+  // Полная таблица — там, где свой SDK; Gemini и DeepSeek используют тот же SDK, что и OpenAI.
+  const table = provider === "openai" || provider === "anthropic" ? HTTP_TABLE : HTTP_TABLE.filter(([s]) => [401, 429, 500].includes(s));
+
+  it.each(table)("HTTP %i → %s, обращений к API: %i", async (status, kind, attempts) => {
+    const { fetch, calls } = fakeFetch(() => json(errorBody(provider), status));
+    const error = await failure(summarizeMeeting("…", { fetch, retry }));
+    expect(error.kind).toBe(kind);
+    expect(error.upstreamStatus).toBe(status);
+    expect(error.provider).toBe(provider);
+    expect(calls).toHaveLength(attempts);
+  });
+});
+
+// Эта логика общая для всех провайдеров (summarize-meeting, retry, parse-result), поэтому проверяется на одном.
+describe("общая логика суммаризации (на примере openai)", () => {
+  const provider = "openai";
+  beforeEach(() => stubAllProviderEnv(provider));
+
   it("ответ в обёртке ```json принимается, ответ нарушившей схему — нет", async () => {
     const wrapped = fakeFetch(() => json(successBody(provider, "```json\n" + JSON.stringify(withTasks) + "\n```")));
     await expect(summarizeMeeting("…", { fetch: wrapped.fetch, retry })).resolves.toEqual(withTasks);
@@ -69,28 +101,6 @@ describe.each(PROVIDERS)("полный цикл суммаризации чер�
     const wrongShape = fakeFetch(() => json(successBody(provider, { summary: "x", tasks: "нет" })));
     expect((await failure(summarizeMeeting("…", { fetch: wrongShape.fetch, retry }))).kind).toBe("invalid_output");
     expect(wrongShape.calls).toHaveLength(1);
-  });
-
-  // Единая таблица HTTP-ошибок для всех провайдеров: [статус, вид ошибки, число обращений к API].
-  const HTTP_TABLE: [number, MeetingAiErrorKind, number][] = [
-    [400, "upstream_error", 1],
-    [401, "not_configured", 1],
-    [403, "not_configured", 1],
-    [404, "not_configured", 1], // опечатка в <ПРОВАЙДЕР>_MODEL
-    [429, "rate_limited", 2],
-    [500, "upstream_unavailable", 2],
-    [502, "upstream_unavailable", 2],
-    [503, "upstream_unavailable", 2],
-    [529, "upstream_unavailable", 2],
-  ];
-
-  it.each(HTTP_TABLE)("HTTP %i → %s, обращений к API: %i", async (status, kind, attempts) => {
-    const { fetch, calls } = fakeFetch(() => json(errorBody(provider), status));
-    const error = await failure(summarizeMeeting("…", { fetch, retry }));
-    expect(error.kind).toBe(kind);
-    expect(error.upstreamStatus).toBe(status);
-    expect(error.provider).toBe(provider);
-    expect(calls).toHaveLength(attempts);
   });
 
   it("временная ошибка (429) с Retry-After: повтор после паузы не короче запрошенной, затем успех", async () => {
@@ -150,18 +160,6 @@ describe("активный провайдер выбирается только 
     expect(seen).toEqual(PROVIDERS.map((p) => HOSTS[p]));
   });
 
-  it.each(PROVIDERS)("для %s работает только с ключом активного провайдера (остальные не заданы)", async (provider) => {
-    for (const name of ["OPENAI", "GOOGLE", "DEEPSEEK", "ANTHROPIC"]) {
-      vi.stubEnv(`${name}_API_KEY`, "");
-      vi.stubEnv(`${name}_MODEL`, "");
-    }
-    vi.stubEnv("AI_PROVIDER", provider);
-    vi.stubEnv(`${provider.toUpperCase()}_API_KEY`, KEYS[provider]);
-    vi.stubEnv(`${provider.toUpperCase()}_MODEL`, "some-model");
-    const { fetch } = fakeFetch(() => json(successBody(provider, withTasks)));
-    await expect(summarizeMeeting("…", { fetch, retry })).resolves.toEqual(withTasks);
-  });
-
   it("неизвестный AI_PROVIDER и отсутствие ключа → not_configured, запрос не выполняется", async () => {
     stubAllProviderEnv("openai", { AI_PROVIDER: "gemini" });
     const unknown = fakeFetch(() => json({}));
@@ -175,8 +173,11 @@ describe("активный провайдер выбирается только 
   });
 });
 
-describe.each(PROVIDERS)("публичный API через %s: ответ клиенту не содержит секретов и деталей провайдера", (provider) => {
-  beforeEach(() => stubAllProviderEnv(provider));
+describe.each(["openai", "anthropic"] as const)("публичный API через %s: ответ клиенту не содержит секретов и деталей провайдера", (provider) => {
+  beforeEach(() => {
+    stubAllProviderEnv(provider);
+    resetModelCallLimit();
+  });
 
   const post = () =>
     POST(

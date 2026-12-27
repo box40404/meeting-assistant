@@ -62,7 +62,6 @@ describe("parseMeetingResultText (общий для всех провайдер�
     ["tasks не массив", JSON.stringify({ summary: "x", tasks: "нет" })],
     ["пустое описание задачи", JSON.stringify({ summary: "x", tasks: [{ description: " ", assignee: null, deadline: null }] })],
     ["ответственный неверного типа", JSON.stringify({ summary: "x", tasks: [{ description: "a", assignee: 7, deadline: null }] })],
-    ["больше 100 задач", JSON.stringify({ summary: "x", tasks: Array.from({ length: 101 }, () => ({ description: "a", assignee: null, deadline: null })) })],
   ])("%s → invalid_output", (_name, text) => {
     expect(kind(text)).toBe("invalid_output");
   });

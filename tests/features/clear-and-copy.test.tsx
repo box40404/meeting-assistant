@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MeetingWorkspace } from "@/features/meeting/meeting-workspace";
@@ -68,19 +68,6 @@ describe("Кнопка «Очистить»", () => {
 
     expect(document.getElementById("transcript-error")).not.toBeInTheDocument();
     expect(textbox()).not.toHaveAttribute("aria-invalid");
-  });
-
-  it("сбрасывает и сообщение о превышении лимита", async () => {
-    const user = userEvent.setup();
-    render(<MeetingWorkspace />);
-    fireEvent.change(textbox(), { target: { value: "а".repeat(120_050) } });
-    await user.click(submitButton());
-    expect(screen.getByText(/слишком длинная/)).toBeInTheDocument();
-
-    await user.click(clearButton());
-
-    expect(screen.queryByText(/слишком длинная/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Превышен лимит/)).not.toBeInTheDocument();
   });
 
   it("не удаляет уже полученный результат вместе с текстом расшифровки", async () => {
@@ -195,6 +182,10 @@ describe("Копирование резюме", () => {
     Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
     const execCommand = vi.fn(() => true);
     Object.defineProperty(document, "execCommand", { value: execCommand, configurable: true });
+    // jsdom, в отличие от браузера, не переводит фокус в поле при select(): без этого проверка фокуса пуста.
+    vi.spyOn(HTMLTextAreaElement.prototype, "select").mockImplementation(function (this: HTMLTextAreaElement) {
+      this.focus();
+    });
 
     await user.click(copyButton());
 

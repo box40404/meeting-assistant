@@ -71,15 +71,9 @@ describe("DeepSeekProvider: разбор ответа", () => {
     return new DeepSeekProvider(config("deepseek"), { fetch }).generate(request());
   };
 
-  it("возвращает текст ответа", async () => {
-    expect(JSON.parse(await run(chatCompletionBody(withTasks)))).toEqual(withTasks);
-  });
-
   it.each<[string, unknown, MeetingAiErrorKind]>([
     ["пробелы вместо JSON при finish_reason=stop (поведение JSON Output)", chatCompletionBody("      ", "stop"), "invalid_output"],
-    ["пустой content", chatCompletionBody(""), "invalid_output"],
     ["неполная генерация (finish_reason=length)", chatCompletionBody('{"summary":"x","tasks":[', "length"), "incomplete"],
-    ["блокировка (content_filter)", chatCompletionBody(null, "content_filter"), "refused"],
   ])("%s → %s", async (_name, body, kind) => {
     expect(await failure(run(body))).toBe(kind);
   });

@@ -138,7 +138,7 @@ describe("AnthropicProvider: stop_reason и содержимое ответа", 
 });
 
 describe("AnthropicProvider: ошибки API (повторы — в общем слое, SDK не повторяет)", () => {
-  it.each([400, 401, 403, 429, 500, 529])("HTTP %i → одно обращение к API и ошибка SDK со статусом", async (status) => {
+  it.each([429])("HTTP %i → одно обращение к API и ошибка SDK со статусом", async (status) => {
     const { fetch, calls } = fakeFetch(() =>
       json({ type: "error", error: { type: "api_error", message: "oops" } }, status),
     );

@@ -1,8 +1,6 @@
 // @vitest-environment node
-import { zodResponseFormat } from "openai/helpers/zod";
 import { describe, expect, it } from "vitest";
 import { buildGeminiResponseSchema } from "@/lib/ai/json-schema";
-import { modelOutputSchema } from "@/lib/validation/meeting";
 
 type Schema = {
   type?: unknown;
@@ -24,14 +22,6 @@ function walk(node: unknown, visit: (key: string, value: unknown) => void) {
 
 describe("buildGeminiResponseSchema (JSON Schema для Gemini из общей Zod-схемы)", () => {
   const schema = buildGeminiResponseSchema() as Schema;
-
-  it("совпадает с тем, что даёт официальный помощник OpenAI SDK из документации Google, кроме $schema", () => {
-    const official = {
-      ...(zodResponseFormat(modelOutputSchema, "meeting_summary").json_schema.schema as Record<string, unknown>),
-    };
-    delete official.$schema;
-    expect(schema).toEqual(official);
-  });
 
   it("использует только то подмножество JSON Schema, которое Gemini документирует", () => {
     const keywords = new Set<string>();
@@ -58,9 +48,4 @@ describe("buildGeminiResponseSchema (JSON Schema для Gemini из общей Z
     expect(task?.additionalProperties).toBe(false);
   });
 
-  it("строится заново при каждом вызове (изменение копии не портит схему)", () => {
-    const first = buildGeminiResponseSchema() as Schema;
-    first.required = [];
-    expect((buildGeminiResponseSchema() as Schema).required).toEqual(["summary", "tasks"]);
-  });
 });

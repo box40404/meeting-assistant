@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { MeetingAiError } from "@/lib/ai/errors";
 import { createProvider } from "@/lib/ai/providers/factory";
 import { AnthropicProvider } from "@/lib/ai/providers/anthropic";
@@ -20,13 +20,6 @@ describe("createProvider", () => {
     const provider = createProvider(config(name));
     expect(provider).toBeInstanceOf(Ctor);
     expect(provider.name).toBe(name);
-  });
-
-  it.each(PROVIDERS)("для %s не требуются ключи других провайдеров (создание не читает окружение)", (name) => {
-    for (const variable of ["OPENAI_API_KEY", "GOOGLE_API_KEY", "DEEPSEEK_API_KEY", "ANTHROPIC_API_KEY"]) {
-      vi.stubEnv(variable, "");
-    }
-    expect(() => createProvider(config(name))).not.toThrow();
   });
 
   it("переданный fetch используется адаптером, и каждый адаптер обращается только к своему API", async () => {

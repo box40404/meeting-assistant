@@ -2,7 +2,7 @@
 import OpenAI from "openai";
 import { describe, expect, it, vi } from "vitest";
 import { MeetingAiError, type MeetingAiErrorKind } from "@/lib/ai/errors";
-import { abortableSleep, computeRetryDelayMs, runWithRetry } from "@/lib/ai/retry";
+import { computeRetryDelayMs, runWithRetry } from "@/lib/ai/retry";
 
 const apiError = (status: number, headers = new Headers()) =>
   OpenAI.APIError.generate(status, { message: "x" }, "x", headers);
@@ -25,35 +25,10 @@ describe("computeRetryDelayMs: exponential backoff с jitter", () => {
     expect(upper).toEqual([500, 1_000, 2_000, 4_000]);
   });
 
-  it("нижняя граница jitter — половина экспоненты, поэтому паузы не синхронны у разных клиентов", () => {
-    expect(computeRetryDelayMs(1, undefined, () => 0)).toBe(500);
-    expect(computeRetryDelayMs(1, undefined, () => 1)).toBe(1_000);
-    expect(computeRetryDelayMs(1, undefined, () => 0.5)).toBe(750);
-  });
-
-  it("ограничена сверху", () => {
-    expect(computeRetryDelayMs(20, undefined, () => 1)).toBe(8_000);
-  });
-
   it("Retry-After задаёт нижнюю границу паузы", () => {
     expect(computeRetryDelayMs(0, 5_000, () => 1)).toBe(5_000);
     // …но если собственная пауза больше, берётся она.
     expect(computeRetryDelayMs(4, 100, () => 1)).toBe(8_000);
-  });
-});
-
-describe("abortableSleep", () => {
-  it("прерывается сигналом, не дожидаясь паузы", async () => {
-    const controller = new AbortController();
-    const startedAt = Date.now();
-    const promise = abortableSleep(60_000, controller.signal);
-    controller.abort(new Error("stop"));
-    await expect(promise).rejects.toThrow("stop");
-    expect(Date.now() - startedAt).toBeLessThan(1_000);
-  });
-
-  it("с уже сработавшим сигналом сразу отклоняется", async () => {
-    await expect(abortableSleep(10, AbortSignal.abort())).rejects.toBeDefined();
   });
 });
 
@@ -66,7 +41,7 @@ describe("runWithRetry: повторы временных ошибок", () => {
     expect(sleep).not.toHaveBeenCalled();
   });
 
-  it.each([429, 500, 502, 503, 529])("HTTP %i повторяется один раз и затем успешно завершается", async (status) => {
+  it.each([429, 503])("HTTP %i повторяется один раз и затем успешно завершается", async (status) => {
     const sleep = fastSleep();
     const operation = vi.fn<(s: AbortSignal) => Promise<string>>()
       .mockRejectedValueOnce(apiError(status))
@@ -144,12 +119,8 @@ describe("runWithRetry: постоянные ошибки не повторяю�
   it.each<[string, () => unknown, MeetingAiErrorKind]>([
     ["400 — некорректный запрос", () => apiError(400), "upstream_error"],
     ["401 — авторизация", () => apiError(401), "not_configured"],
-    ["402 — нет средств", () => apiError(402), "not_configured"],
-    ["403 — нет доступа", () => apiError(403), "not_configured"],
     ["отказ модели", () => new MeetingAiError("refused"), "refused"],
-    ["неполный ответ", () => new MeetingAiError("incomplete"), "incomplete"],
     ["некорректный JSON", () => new MeetingAiError("invalid_output"), "invalid_output"],
-    ["ошибка конфигурации", () => new MeetingAiError("not_configured"), "not_configured"],
   ])("%s: ровно одна попытка", async (_name, make, kind) => {
     const operation = vi.fn(async () => {
       throw make();

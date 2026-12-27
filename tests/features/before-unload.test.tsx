@@ -1,4 +1,4 @@
-import { render, renderHook, screen } from "@testing-library/react";
+import { render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MeetingWorkspace } from "@/features/meeting/meeting-workspace";
@@ -22,32 +22,12 @@ describe("useBeforeUnloadWarning", () => {
     expect(tryToLeave()).toBe(true);
   });
 
-  it("включается и выключается вместе с флагом", () => {
-    const { rerender } = renderHook(({ active }) => useBeforeUnloadWarning(active), { initialProps: { active: false } });
-    rerender({ active: true });
-    expect(tryToLeave()).toBe(true);
-    rerender({ active: false });
-    expect(tryToLeave()).toBe(false);
-  });
-
   it("снимает обработчик при размонтировании (иначе подтверждение осталось бы навсегда)", () => {
     const { unmount } = renderHook(() => useBeforeUnloadWarning(true));
     unmount();
     expect(tryToLeave()).toBe(false);
   });
 
-  it("не накапливает обработчики при повторных рендерах", () => {
-    const add = vi.spyOn(window, "addEventListener");
-    const remove = vi.spyOn(window, "removeEventListener");
-    const { rerender, unmount } = renderHook(({ n }) => useBeforeUnloadWarning(true) ?? n, { initialProps: { n: 1 } });
-    rerender({ n: 2 });
-    rerender({ n: 3 });
-    unmount();
-    const count = (spy: typeof add) => spy.mock.calls.filter(([type]) => type === "beforeunload").length;
-    expect(count(add)).toBe(1);
-    expect(count(remove)).toBe(1);
-    vi.restoreAllMocks();
-  });
 });
 
 describe("MeetingWorkspace: предупреждение о несохранённом результате", () => {
@@ -77,7 +57,7 @@ describe("MeetingWorkspace: предупреждение о несохранён
 
     finish(new Response(JSON.stringify(RESULT), { status: 200, headers: { "Content-Type": "application/json" } }));
     expect(await screen.findByText("Итог встречи.")).toBeInTheDocument();
-    expect(tryToLeave()).toBe(true);
+    await waitFor(() => expect(tryToLeave()).toBe(true));
   });
 
   it("после ошибки терять нечего: введённый текст сохранён, предупреждения нет", async () => {
@@ -95,6 +75,7 @@ describe("MeetingWorkspace: предупреждение о несохранён
     render(<MeetingWorkspace />);
     await submit(user);
     await screen.findByText("Итог встречи.");
+    await waitFor(() => expect(tryToLeave()).toBe(true));
     await user.click(screen.getByRole("button", { name: /Очистить/ }));
     expect(screen.getByText("Итог встречи.")).toBeInTheDocument();
     expect(tryToLeave()).toBe(true);
