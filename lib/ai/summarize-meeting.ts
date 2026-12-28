@@ -28,14 +28,16 @@ export async function summarizeMeeting(
   const user = buildUserInput(transcript, crypto.randomUUID());
 
   const text = await runWithRetry(
-    (signal) =>
-      provider.generate({
+    (signal) => {
+      options.onModelCall?.();
+      return provider.generate({
         system: SYSTEM_INSTRUCTIONS,
         user,
         signal,
         timeoutMs: config.timeoutMs,
-        onModelCall: options.onModelCall,
-      }),
+        onExtraModelCall: options.onModelCall,
+      });
+    },
     { timeoutMs: config.timeoutMs, signal: options.signal, provider: provider.name, ...options.retry },
   );
 

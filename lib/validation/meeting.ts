@@ -54,7 +54,7 @@ const MAX_TASKS = 100;
 
 const cut = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`);
 
-/** Что модели без строгой схемы пишут вместо JSON null */
+/** Что модели без строгой схемы пишут вместо JSON null (включая пример из системного промпта). */
 const PLACEHOLDERS = new Set([
   "null", "none", "undefined", "n/a", "-", "–", "—", "нет", "неизвестно",
   "не указан", "не указана", "не указано", "не назначен", "не назначена", "не назван", "не названа",

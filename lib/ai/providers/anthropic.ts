@@ -105,6 +105,7 @@ export class AnthropicProvider implements AiProvider {
         if (!isStructuredOutputRejection(error)) throw error;
         this.structuredRejected = true;
         this.warnAboutFallback();
+        request.onExtraModelCall?.();
       }
     }
     // Единственный запасной путь: JSON по инструкции промпта + обязательная Zod-валидация выше по стеку.
@@ -121,11 +122,7 @@ export class AnthropicProvider implements AiProvider {
     );
   }
 
-  private create(
-    { system, user, signal, timeoutMs, onModelCall }: ProviderRequest,
-    structured: boolean,
-  ): Promise<Message> {
-    onModelCall?.();
+  private create({ system, user, signal, timeoutMs }: ProviderRequest, structured: boolean): Promise<Message> {
     return this.client.messages.create(
       {
         model: this.model,

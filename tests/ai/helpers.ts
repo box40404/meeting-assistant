@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import type { AiConfig } from "@/lib/ai/config";
-import type { AiProviderName } from "@/lib/ai/providers/types";
+import { AI_PROVIDERS, type AiProviderName } from "@/lib/ai/providers/types";
 
 export const KEYS: Record<AiProviderName, string> = {
   openai: "sk-openai-TEST-KEY-123",
@@ -23,7 +23,7 @@ export const HOSTS: Record<AiProviderName, string> = {
   anthropic: "api.anthropic.com",
 };
 
-export const PROVIDERS: AiProviderName[] = ["openai", "google", "deepseek", "anthropic"];
+export const PROVIDERS: AiProviderName[] = [...AI_PROVIDERS];
 
 export const config = (provider: AiProviderName, extra: Partial<AiConfig> = {}): AiConfig => ({
   provider,

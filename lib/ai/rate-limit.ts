@@ -12,7 +12,7 @@ const calls: number[] = [];
  * Лимит общий, а не по IP: заголовки с адресом клиента без доверенного прокси подделываются,
  * а цель — ограничить расходы. При нескольких экземплярах приложения у каждого свой счётчик.
  */
-export function takeModelCallSlot(now: number = Date.now()): void {
+export function takeModelCallSlot(now: number = performance.now()): void {
   while (calls[0] !== undefined && now - calls[0] >= WINDOW_MS) calls.shift();
   if (calls[0] !== undefined && calls.length >= MODEL_CALLS_PER_MINUTE) {
     throw new MeetingAiError("rate_limited", {

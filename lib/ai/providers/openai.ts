@@ -52,8 +52,7 @@ export class OpenAIProvider implements AiProvider {
     this.client = createOpenAISdkClient({ apiKey: config.apiKey, timeoutMs: config.timeoutMs, fetch: deps.fetch });
   }
 
-  async generate({ system, user, signal, timeoutMs, onModelCall }: ProviderRequest): Promise<string> {
-    onModelCall?.();
+  async generate({ system, user, signal, timeoutMs }: ProviderRequest): Promise<string> {
     const response = await this.client.responses.create(
       {
         model: this.model,

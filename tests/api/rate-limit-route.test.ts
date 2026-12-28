@@ -50,15 +50,17 @@ describe("POST /api/meetings/summarize: лимит 5 обращений к мо�
   });
 
   it("через минуту запросы снова проходят", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    const realNow = performance.now.bind(performance);
+    let offset = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => realNow() + offset);
     try {
       upstream();
       await statuses(5);
       expect((await post()).status).toBe(429);
-      vi.setSystemTime(Date.now() + 60_000);
+      offset = 60_000;
       expect((await post()).status).toBe(200);
     } finally {
-      vi.useRealTimers();
+      clock.mockRestore();
     }
   });
 

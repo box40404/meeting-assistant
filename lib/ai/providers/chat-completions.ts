@@ -17,9 +17,8 @@ export async function createChatCompletionText(
   client: OpenAI,
   provider: AiProviderName,
   params: { model: string; responseFormat: ResponseFormat },
-  { system, user, signal, timeoutMs, onModelCall }: ProviderRequest,
+  { system, user, signal, timeoutMs }: ProviderRequest,
 ): Promise<string> {
-  onModelCall?.();
   const completion = await client.chat.completions.create(
     {
       model: params.model,

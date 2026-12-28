@@ -42,13 +42,26 @@ describe("лимит обращений к модели: скользящее о
     expect(() => takeModelCallSlot(60_004)).not.toThrow();
   });
 
+  it("перевод системных часов не снимает и не продлевает блокировку", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (let i = 0; i < MODEL_CALLS_PER_MINUTE; i += 1) takeModelCallSlot();
+      vi.setSystemTime(Date.now() + 3_600_000); // вперёд: раньше это обнуляло лимит
+      expect(() => takeModelCallSlot()).toThrow();
+      vi.setSystemTime(Date.now() - 7_200_000); // назад: раньше это блокировало больше чем на час
+      expect(thrownBy(() => takeModelCallSlot()).retryAfterMs).toBeLessThanOrEqual(60_000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("локальный отказ не считается временной ошибкой: ждать минуту и повторять нельзя", () => {
     fill();
     expect(isRetryableError(thrownBy(() => takeModelCallSlot(100)))).toBe(false);
   });
 });
 
-describe.each(PROVIDERS)("лимит подключён к адаптеру %s", (provider) => {
+describe.each(PROVIDERS)("лимит действует для провайдера %s", (provider) => {
   beforeEach(() => stubAllProviderEnv(provider));
 
   it("отказ до обращения к API: HTTP-запрос не уходит", async () => {

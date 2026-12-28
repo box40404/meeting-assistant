@@ -49,9 +49,9 @@ export function TranscriptForm({
       }}
       className="flex flex-col gap-3"
     >
-      <div className="flex min-h-8 items-center justify-between gap-2">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
         <Label htmlFor="transcript">Расшифровка встречи</Label>
-        <div className="-mr-2 flex items-center gap-0.5">
+        <div className="-mr-2 ml-auto flex items-center gap-0.5">
           {canOfferSample && (
             <Button variant="ghost" size="sm" onClick={onUseSample} aria-label="Вставить пример" className="h-8">
               <ClipboardPaste aria-hidden="true" />

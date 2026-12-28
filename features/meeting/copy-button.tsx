@@ -38,7 +38,7 @@ export function CopyButton({ text }: { text: string }) {
   }
 
   return (
-    <Tip label={TIP[status]} open={status !== "idle"}>
+    <Tip label={TIP[status]} open={status !== "idle"} align="center">
       <Button
         variant="ghost"
         size="sm"
